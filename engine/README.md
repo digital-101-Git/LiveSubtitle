@@ -27,10 +27,11 @@ Modules:
 - `models.py`: local inventory and exclusive-copy GGUF import.
 - `runtime.py`: owned hidden llama-server process and lazy local ASR backends.
 - `asr_qwen.py`: local-only Qwen3-ASR Transformers inference and whole-waveform speech check.
+- `asr_cohere.py`: local Cohere Transcribe 2 (2B), with the default preview and final-caption path. Automatic input language remains `auto` when the model supplies no language label.
 - `translation_profiles.py`: MiLMMT/Hy-MT2/TranslateGemma detection, source-language resolution, and dedicated prompts.
 - `glossary.py`: bounded read-only user glossary loading and exact current-source term matching.
 - `audio.py`: byte-bounded PCM queue, utterance boundaries, overlap removal.
-- `fast_qwen.py` / `fast_qwen_session.py`: default Qwen endpoint hints, speculative ASR cache, and final-only translations.
+- `fast_qwen.py` / `fast_qwen_session.py`: shared Qwen and Cohere speech detection, ASR cache, provisional captions and final corrections.
 - `asr_warmup.py`: bounded ASR-only preparation on disposable synthetic audio.
 - `text_normalization.py`: comparison-only Chinese script equivalence; displayed text stays unchanged.
 - `sessions.py`: one active audio session, adapters, cancellation, caption pipeline.
@@ -38,7 +39,7 @@ Modules:
 - `local_captions.py`: bounded early Korean caption revisions over local ASR results.
 - `stable_sessions.py`: concurrent PCM ingestion and final-only local subtitles.
 - `qwen_streaming.py`: retained-PCM CJK agreement and same-caption corrections.
-- `speech_gate.py`: optional Silero endpoint hints; never an authoritative Qwen input filter.
+- `speech_gate.py`: streaming Silero confidence and endpoint hints.
 - `asr_alignatt.py`: local CT2 encoder / Torch attention decoder, with pinned source and licenses in `_vendor`.
 
 `asr_profile` selects `legacy` (default, 기본), `stable` (반복확인(느림)),
@@ -53,8 +54,8 @@ captions. Silero helps endpoint detection only after speech is detected inside
 that window; negative predictions cannot suppress RMS-positive input. A 12 s
 maximum window bounds continuous speech, so a forced boundary can still divide
 a word. Stable Whisper retains its timed-word agreement and avoids provisional
-Korean translations. Legacy Whisper retains its provisional Korean captions;
-default Qwen's early ASR cache is not a provisional-caption path.
+Korean translations. Legacy Whisper, default Qwen and Cohere can display
+provisional translations before the final recognition result arrives.
 
 Whisper AlignAtt is an experimental alternative. It uses genuinely committed
 attention-decoder tokens and groups them by punctuation, estimated word pauses,
@@ -205,24 +206,41 @@ PCM remains bounded to 24 seconds as a final safeguard; genuine processing
 overload still raises an explicit error. This is application-level LocalAgreement, not a native streaming Whisper
 model.
 
-Default Qwen (`legacy`, `qwen_boundary_recheck: false`) uses `FastQwenController`:
-20 ms RMS frames at threshold 0.002 open windows with 400 ms pre-roll; at least
-200 ms of above-threshold audio is required for recognition. It retains the
-four-second maximum and 200 ms overlap only on forced cuts. PCM ingestion continues
-while one immutable snapshot is recognized. Speculation requires both 200 ms of
-actual RMS silence and a 200 ms endpoint hint. A neural-only non-speech prediction
-over continuing background sound cannot trigger speculative ASR; the 500 ms neural
-endpoint rule is unchanged. Early ASR neither translates nor publishes speculative text. At the
-500 ms endpoint, nonempty cached text/language is reused only if the same window's
-speech revision still matches. Any new RMS-positive audio invalidates that cache,
-even if the neural detector calls it non-speech; empty speculative results require
-a final decode. This avoids hiding newly arrived audio behind stale early text.
+Default Qwen (`legacy`, `qwen_boundary_recheck: false`) and Cohere use
+`FastQwenController`. It checks 20 ms PCM frames with an RMS threshold of 0.002
+and retains up to 400 ms of pre-roll. A new utterance needs 200 ms of accepted
+activity. A contiguous tail after a cut can be shorter.
 
-Optional Silero predictions can shorten an already opened window after speech has
-been detected there. A negative neural prediction does not discard original PCM;
-the accumulated waveform still reaches final ASR. Natural endpoints do not replay
-RMS-positive audio as overlap. Neither silence nor a forced cut proves a semantic
-sentence boundary. The Qwen adapter's whole-waveform speech check remains separate.
+For quiet input, the controller also uses the existing Silero probability.
+Five consecutive 20 ms frames at probability 0.90 or higher can admit speech
+below the usual RMS threshold. Silero refreshes that probability every 32 ms.
+Admission ends below 0.50 probability or below 0.0001 RMS. A frame at or above
+0.004 RMS disables quiet admission for about a second. This adds no gain,
+look-ahead or second detector pass. Recovering speech can increase ASR work.
+The adapters still check the complete original waveform before decoding.
+
+Audio continues arriving during recognition. The controller can offer one
+provisional speech preview per window and can precompute recognition after
+200 ms of quiet with an endpoint hint. A neural-only pause over continuing
+background sound does not trigger that precomputation. At the 500 ms endpoint
+the controller reuses a nonempty cached result only if no activity resumed.
+New RMS-positive audio and admitted soft speech both invalidate old results.
+
+The four-second limit and 200 ms forced overlap are unchanged. At forced cuts,
+literal overlap removal checks both ends of a match before trimming. It preserves
+the next text if trimming could split a word, a decimal or a grouped number.
+The preceding final caption can still contain a repeated prefix. Natural pauses
+do not use this trimming step.
+
+Default Qwen alone can revisit a published four-second final when the next
+closed window is at most 1.5 seconds, including overlap and endpoint silence.
+It decodes the tail independently, then optionally decodes both windows together
+with the shared 200 ms included once. If the tail supports the revised ending
+and earlier sentences agree, the last caption receives a higher revision on
+the same ID. Clients should apply this even after `is_final: true`. Otherwise
+the separate captions stand. A busy queue or slow primary decode can skip the
+extra pass. Only the primary decode time controls the next preview budget.
+
 `qwen_boundary_recheck: true` selects the existing recheck path described above;
 its default remains false. Inference/translation add latency, and user stop cancels
 buffered work. Music and overlapping speakers still require real-broadcast evaluation.

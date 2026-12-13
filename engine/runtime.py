@@ -25,7 +25,7 @@ from .local_streaming import ASRWord
 from .runtime_logging import PipeLogWriter
 from .settings import EngineError, confined_model, normalize_language, normalize_target_language, validate_gguf
 from .translation_profiles import (
-    JAKOVN_STOP, build_jakovn_prompt,
+    JAKOVN_STOP, UnsupportedSourceLanguage, build_jakovn_prompt,
     build_hymt2_messages, build_milmmt_prompt, build_translategemma_prompt,
     is_jakovn_model, is_hymt2_model, is_milmmt_model, is_translategemma_model, resolve_source_language,
 )
@@ -34,6 +34,7 @@ from .translation_profiles import (
 DLL_HANDLES: list = []
 DLL_DIRECTORIES: set[str] = set()
 logger = logging.getLogger(__name__)
+_TORCH_ASR_BACKENDS = {"qwen3_asr", "r2t2", "cohere_asr_v2"}
 _OUTPUT_LABEL = re.compile(r"^(?:한국어(?:\s*번역)?|번역)\s*[:：]\s*")
 _TARGET_NAMES = {"ko": "한국어", "en": "영어", "zh": "중국어", "ja": "일본어"}
 _TARGET_ENGLISH = {"ko": "Korean", "en": "English", "zh": "Chinese", "ja": "Japanese"}
@@ -127,6 +128,8 @@ class Runtime:
                     selected_backend = await asyncio.to_thread(asr_backend, asr_path)
                     if selected_backend == "r2t2" and profile != "legacy":
                         raise EngineError("asr_profile_unsupported", "Confucius4-R2T2는 기본 방식에서 스트리밍으로 인식합니다.", 400)
+                    if selected_backend == "cohere_asr_v2" and profile != "legacy":
+                        raise EngineError("asr_profile_unsupported", "Cohere Transcribe 2는 기본 음성 확정 방식에서 사용할 수 있습니다.", 400)
                     if profile == "alignatt":
                         if selected_backend != "whisper":
                             raise EngineError("asr_profile_unsupported", "AlignAtt 방식은 Whisper 모델에서만 사용할 수 있습니다.", 400)
@@ -241,8 +244,10 @@ class Runtime:
             if self.asr is not None and self.asr_path == path:
                 return
             backend = asr_backend(path)
-            if backend in {"qwen3_asr", "r2t2"}:
-                if backend == "r2t2":
+            if backend in _TORCH_ASR_BACKENDS:
+                if backend == "cohere_asr_v2":
+                    from .asr_cohere import CohereASR as adapter
+                elif backend == "r2t2":
                     from .asr_r2t2 import R2T2ASR as adapter
                 else:
                     from .asr_qwen import QwenASR as adapter
@@ -278,7 +283,7 @@ class Runtime:
                     if adapter is None:
                         raise RuntimeError("AlignAtt adapter is not loaded")
                     warmup_alignatt(adapter)
-                elif self.asr_backend in {"qwen3_asr", "r2t2"}:
+                elif self.asr_backend in _TORCH_ASR_BACKENDS:
                     self.asr.warmup()
                 else:
                     warmup_whisper(self.asr)
@@ -298,7 +303,7 @@ class Runtime:
             import numpy as np
             samples = np.frombuffer(pcm, dtype="<i2").astype(np.float32) / 32768.0
             try:
-                if self.asr_backend == "r2t2":
+                if self.asr_backend in {"r2t2", "cohere_asr_v2"}:
                     return self.asr.transcribe(samples, language)
                 if self.asr_backend == "qwen3_asr":
                     if self.asr_hint_prompt:
@@ -410,7 +415,7 @@ class Runtime:
         with self.asr_lock:
             if self.asr is None:
                 raise EngineError("asr_not_ready", "음성 인식 모델을 준비해 주세요.", 409)
-            if self.asr_backend in {"qwen3_asr", "r2t2"}:
+            if self.asr_backend in _TORCH_ASR_BACKENDS:
                 raise EngineError("asr_streaming_unsupported", "이 스트리밍 방식은 Whisper 모델용입니다.", 409)
             import numpy as np
             samples = np.frombuffer(pcm, dtype="<i2").astype(np.float32) / 32768.0
@@ -471,12 +476,17 @@ class Runtime:
                     raise EngineError("translation_language",
                         "JA-KO-VN 모델은 일본어→한국어 번역만 지원합니다. 다른 언어는 HY-MT2 등 다국어 번역 모델을 선택하세요.", 422)
                 return await self._translate_jakovn(literal)
-            if self.translation_path and is_milmmt_model(self.translation_path):
-                return await self._translate_milmmt(literal, source_language, target_language=target_language)
-            if self.translation_path and is_translategemma_model(self.translation_path):
-                return await self._translate_gemma(literal, source_language, target_language=target_language)
-            if self.translation_path and is_hymt2_model(self.translation_path):
-                return await self._translate_hymt2(literal, source_language, context, target_language=target_language)
+            try:
+                if self.translation_path and is_milmmt_model(self.translation_path):
+                    return await self._translate_milmmt(literal, source_language, target_language=target_language)
+                if self.translation_path and is_translategemma_model(self.translation_path):
+                    return await self._translate_gemma(literal, source_language, target_language=target_language)
+                if self.translation_path and is_hymt2_model(self.translation_path):
+                    return await self._translate_hymt2(literal, source_language, context, target_language=target_language)
+            except UnsupportedSourceLanguage as exc:
+                # A single out-of-profile detection must not stop audio capture.
+                raise EngineError("translation_language",
+                                  "선택한 번역 모델에서 감지된 원문 언어를 지원하지 않습니다.", 422) from exc
             system = ("당신은 실시간 방송 자막 번역가입니다. current_text의 발화를 반드시 한국어로 번역하세요. "
                       "최종 출력 언어는 한국어(ko, Korean)입니다. 원문이 일본어나 중국어여도 한국어로 번역하세요. "
                       "이름은 한글 발음으로 표기하고 짧은 감탄사나 맞장구도 자연스러운 한국어로 옮기세요. "
@@ -615,7 +625,7 @@ class Runtime:
         self, text: str, source_language: str, context: list[str] | None = None,
         *, target_language: str = "ko",
     ) -> str:
-        language = resolve_source_language(text, source_language)
+        language = resolve_source_language(text, source_language, hymt2=True)
         if target_language == "ko" and language == "ko":
             return text
         # Tencent's 7B README sampling recommendation. min_p=0 disables the
@@ -759,12 +769,12 @@ class Runtime:
         self.asr_warmup_ms = None
         previous, backend = self.asr, self.asr_backend
         self.asr, self.asr_path, self.asr_backend = None, None, None
-        if previous is not None and backend in {"qwen3_asr", "r2t2"}:
+        if previous is not None and backend in _TORCH_ASR_BACKENDS:
             previous.close()
         del previous
         gc.collect()
-        if self._torch_asr_used and backend not in {"qwen3_asr", "r2t2"}:
-            # A failed Qwen load leaves no adapter, but traceback-held tensors can
+        if self._torch_asr_used and backend not in _TORCH_ASR_BACKENDS:
+            # A failed torch load leaves no adapter, but traceback-held tensors can
             # have been released into the allocator cache since that failure.
             from .asr_qwen import clear_cuda_cache
             clear_cuda_cache()

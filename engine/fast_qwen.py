@@ -1,8 +1,8 @@
 """Qwen chunks with provisional previews, conservative endpoints and VAD hints.
 
-PCM ownership follows the legacy four-second/200-ms-overlap policy. RMS opens
-windows; the optional neural detector can only help end an already active one.
-It cannot discard audio. All mutable methods run on the caller's event loop.
+PCM ownership follows the legacy four-second/200-ms-overlap policy. Sustained
+Silero confidence can admit soft speech in quiet input without attenuating or
+amplifying the audio. All mutable methods run on the caller's event loop.
 """
 from __future__ import annotations
 
@@ -66,6 +66,9 @@ class _Window:
 
 class FastQwenController:
     frame_bytes = 640
+    # Durations count 20 ms of input, not independent Silero predictions.
+    quiet_onset_frames = 5
+    quiet_holdoff_frames = 50
     maximum_window_seconds = 4.0
     speculative_silence_seconds = .2
     final_silence_seconds = .5
@@ -76,6 +79,7 @@ class FastQwenController:
     def __init__(self, *, threshold=.002, voiced_detector=None):
         self.threshold = threshold
         self.voiced_detector = voiced_detector
+        self._quiet_holdoff = self._quiet_frames = 0
         self._pending = bytearray()
         self._prefix = deque(maxlen=20)
         self._windows = deque()
@@ -181,15 +185,40 @@ class FastQwenController:
         self._discard_request = self._request is not None
         self._sample += dropped_samples + pending_samples
         self.generation += 1
+        self._quiet_holdoff = self._quiet_frames = 0
         reset = getattr(self.voiced_detector, "reset", None)
         if reset is not None:
             reset()
         self._record_recovery("fast_qwen_buffer", removed,
                               extra_samples=prefix_samples - overlap + pending_samples)
 
-    def _rms_voice(self, pcm):
+    def _frame_activity(self, pcm):
+        """Return input activity and the endpoint hint from one detector call."""
         samples = struct.unpack(f"<{len(pcm)//2}h", pcm)
-        return math.sqrt(sum(value * value for value in samples) / len(samples)) / 32768 >= self.threshold
+        rms = math.sqrt(sum(value * value for value in samples) / len(samples)) / 32768
+        voiced = rms >= self.threshold
+        if self.voiced_detector is None:
+            return voiced, False
+        neural = bool(self.voiced_detector(pcm))
+        # OnlineSpeechGate keeps the raw probability even when its RMS floor
+        # vetoes a frame. Boolean-only detectors retain their original behavior.
+        probability = getattr(self.voiced_detector, "probability", 0.0)
+        if rms >= .004:
+            self._quiet_holdoff = self.quiet_holdoff_frames
+        elif self._quiet_holdoff:
+            self._quiet_holdoff -= 1
+        # After normal-level audio, do not promote its soft tail or background.
+        # Actual silence always clears the latch, including between model frames.
+        if self._quiet_holdoff or rms < .0001 or not .50 <= probability <= 1:
+            self._quiet_frames = 0
+        elif self._quiet_frames < self.quiet_onset_frames:
+            if probability < .90:
+                self._quiet_frames = 0
+            elif len(pcm) == self.frame_bytes:
+                self._quiet_frames += 1
+        if not voiced and self._quiet_frames >= self.quiet_onset_frames:
+            return True, True
+        return voiced, neural
 
     def _new_window(self, start, pcm=b"", overlaps_previous=False, *, continuation=False):
         if self._gap_before_next:
@@ -218,10 +247,9 @@ class FastQwenController:
             del self._pending[:self.frame_bytes]
             start = self._sample
             self._sample += 320
-            rms_voice = self._rms_voice(frame)
-            neural_voice = bool(self.voiced_detector(frame)) if self.voiced_detector else False
+            voiced, neural_voice = self._frame_activity(frame)
             if self._active is None:
-                if not rms_voice:
+                if not voiced:
                     self._pending_continuation = False
                     self._prefix.append((start, frame))
                     continue
@@ -234,23 +262,22 @@ class FastQwenController:
             # A forced carry is a continuation only if new speech directly
             # follows the cut. Preserve a captured short tail through its
             # ending silence, but do not relax the minimum for a new burst.
-            if not rms_voice and window.voiced == 0:
+            if not voiced and window.voiced == 0:
                 window.continuation = False
             window.pcm.extend(frame)
-            window.voiced += int(rms_voice)
-            window.rms_silent = 0 if rms_voice else window.rms_silent + 1
+            window.voiced += int(voiced)
+            window.rms_silent = 0 if voiced else window.rms_silent + 1
             window.neural_seen |= neural_voice
-            endpoint_voice = rms_voice and (not window.neural_seen or neural_voice)
+            endpoint_voice = voiced and (not window.neural_seen or neural_voice)
             if endpoint_voice:
                 window.silent = 0
             else:
                 if not window.silent:
                     window.pause_id += 1
                 window.silent += 1
-            if rms_voice:
-                # A negative neural hint cannot prove new positive-RMS audio is
-                # harmless music. Re-decode it at final rather than hide speech
-                # missed by VAD behind a cached early transcript.
+            if voiced:
+                # Both RMS-positive input and newly admitted quiet speech
+                # invalidate any transcript computed before this frame.
                 window.speech_revision += 1
                 window.cached = None
             if window.silent * .02 >= self.final_silence_seconds:
@@ -370,9 +397,8 @@ class FastQwenController:
         self._finished = True
         if self._active is not None:
             if self._pending:
-                if self.voiced_detector:
-                    self.voiced_detector(bytes(self._pending))
-                if self._rms_voice(self._pending):
+                voiced, _ = self._frame_activity(bytes(self._pending))
+                if voiced:
                     self._active.speech_revision += 1
                     self._active.cached = None
                 self._active.pcm.extend(self._pending)

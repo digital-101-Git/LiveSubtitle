@@ -72,6 +72,10 @@ Apache License 2.0 원문: https://www.apache.org/licenses/LICENSE-2.0
 모델 가중치의 이용조건은 NetEase Youdao Model Use License Agreement입니다.
 models/asr/confucius4-r2t2/MODEL_LICENSE에 원문을, UPSTREAM.json에 출처와 파일별 검증값을 보관합니다.
 
+추가 음성 인식 모델 · Cohere Transcribe 2 (2B)
+공식 모델 https://huggingface.co/CohereLabs/cohere-transcribe-2.0/tree/48365bd792a8542f8a833ee468c261106a9dc80d
+모델 가중치와 설정은 Apache License 2.0으로 제공됩니다. models/asr/cohere-transcribe-2.0/MODEL_LICENSE 및 UPSTREAM.json에 원문과 출처를 보관합니다.
+
 1a. 추가 번역 모델: TranslateGemma 12B / bullerwins Q4_K_M GGUF
 ------------------------------------------------------------
 원본 모델: google/translategemma-12b-it
@@ -379,10 +383,25 @@ httpx 0.28.1
   프로젝트: https://github.com/encode/httpx/blob/master/CHANGELOG.md
   보존 원문: runtime/python/Lib/site-packages/httpx-0.28.1.dist-info/licenses/LICENSE.md
 
-huggingface_hub 1.33.0
+httpcore2 2.18.1 · BSD-3-Clause
+  보존 원문: runtime/python/Lib/site-packages/httpcore2-2.18.1.dist-info/licenses/LICENSE.md
+
+httpx2 2.18.1 · BSD-3-Clause
+  보존 원문: runtime/python/Lib/site-packages/httpx2-2.18.1.dist-info/licenses/LICENSE.md
+
+kernels 0.19.1 · Apache-2.0
+  보존 원문: license-assets/LICENSE-kernels-0.19.1.txt
+
+tomlkit 0.15.3 · MIT
+  보존 원문: runtime/python/Lib/site-packages/tomlkit-0.15.3.dist-info/licenses/LICENSE
+
+truststore 0.10.5 · MIT
+  보존 원문: runtime/python/Lib/site-packages/truststore-0.10.5.dist-info/licenses/LICENSE
+
+huggingface_hub 2.4.0
   라이선스 표기: Apache Software License
   프로젝트: https://github.com/huggingface/huggingface_hub
-  보존 원문: runtime/python/Lib/site-packages/huggingface_hub-1.33.0.dist-info/licenses/LICENSE
+  보존 원문: runtime/python/Lib/site-packages/huggingface_hub-2.4.0.dist-info/licenses/LICENSE
 
 idna 3.20
   라이선스 표기: BSD-3-Clause
@@ -613,10 +632,10 @@ tiktoken 0.14.0
   프로젝트: https://github.com/openai/tiktoken
   보존 원문: runtime/python/Lib/site-packages/tiktoken-0.14.0.dist-info/licenses/LICENSE
 
-tokenizers 0.23.2
+tokenizers 0.23.3
   라이선스 표기: Apache Software License
   프로젝트: https://github.com/huggingface/tokenizers
-  보존 원문: license-assets/LICENSE-tokenizers-0.23.2.txt
+  보존 원문: license-assets/LICENSE-tokenizers-0.23.3.txt
 
 torch 2.11.0+cu128
   라이선스 표기: BSD-3-Clause
@@ -629,10 +648,10 @@ tqdm 4.70.1
   프로젝트: https://tqdm.github.io
   보존 원문: runtime/python/Lib/site-packages/tqdm-4.70.1.dist-info/licenses/LICENCE
 
-transformers 5.18.0
+transformers 5.27.0
   라이선스 표기: Apache 2.0 License
   프로젝트: https://github.com/huggingface/transformers
-  보존 원문: runtime/python/Lib/site-packages/transformers-5.18.0.dist-info/licenses/LICENSE
+  보존 원문: runtime/python/Lib/site-packages/transformers-5.27.0.dist-info/licenses/LICENSE
 
 typer 0.27.2
   라이선스 표기: MIT

@@ -52,6 +52,12 @@ async def drain(session):
     ("we", "we are here", True), ("甚至", "甚至出现", True),
     ("これは", "これは私の", True), ("여기", "여기는", False),
     ("can", "cannot", False), ("I can", "I can’t", False),
+    ("我去", "我去不了。", False), ("我们明天去", "我们明天去不了。", False),
+    ("我去", "我去北京上班。", True), ("我们明天去", "我们明天去北京。", True),
+    ("I do", "I do not agree", False), ("I will", "I will NEVER agree", False),
+    ("I do", "I do notice it", True), ("I am", "I am not only a teacher", True),
+    ("でき", "できない", False), ("行き", "行きません", False),
+    ("갈 수", "갈 수 없어요", False), ("갈 수", "갈 수 있어요", True),
     ("ten", "tense", False), ("10", "10.50", False), ("1.", "1.6", False),
     ("I left", "I stayed", False),
 ])
@@ -69,6 +75,11 @@ async def test_late_prefix_before_next_translation(mode, first, second, expect_d
         assert [e["source_text"] for e in drafts] == ([first, second] if expect_draft else [second])
         assert all(not e["is_final"] for e in drafts) and session._context == {}
         assert drafts[-1]["revision"] == 2
+        await session._apply_sentences([SentenceUpdate(1, second, True)], "en")
+        await asyncio.wait_for(session.texts.join(), 2)
+        finals = [e for e in socket.events if e["type"] == "caption" and e["is_final"]]
+        assert [e["source_text"] for e in finals] == [second]
+        assert [text for text, _ in runtime.calls] == [first, second]
     finally:
         worker.cancel()
         await asyncio.gather(worker, return_exceptions=True)

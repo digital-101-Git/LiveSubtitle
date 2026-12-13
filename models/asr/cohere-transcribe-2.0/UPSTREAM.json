@@ -1,0 +1,75 @@
+{
+  "model": "CohereLabs/cohere-transcribe-2.0",
+  "revision": "48365bd792a8542f8a833ee468c261106a9dc80d",
+  "license": "Apache-2.0",
+  "license_declaration": "https://huggingface.co/CohereLabs/cohere-transcribe-2.0/blob/48365bd792a8542f8a833ee468c261106a9dc80d/README.md",
+  "verified_on": "2026-12-08",
+  "files": [
+    {
+      "path": "MODEL_LICENSE",
+      "url": "https://www.apache.org/licenses/LICENSE-2.0.txt",
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "bytes": 11358
+    },
+    {
+      "path": "alignment_tokenizer/tokenizer.json",
+      "url": "https://huggingface.co/CohereLabs/cohere-transcribe-2.0/resolve/48365bd792a8542f8a833ee468c261106a9dc80d/alignment_tokenizer/tokenizer.json",
+      "sha256": "f8cc0473d6eddf38289a2084c3a12bbf211911ff95819fe5f3ee43c113bb1587",
+      "bytes": 1639617
+    },
+    {
+      "path": "alignment_tokenizer/tokenizer_config.json",
+      "url": "https://huggingface.co/CohereLabs/cohere-transcribe-2.0/resolve/48365bd792a8542f8a833ee468c261106a9dc80d/alignment_tokenizer/tokenizer_config.json",
+      "sha256": "0c661b8af99274bf302673793b8e85ae90050d330a8be42cf121f61c64c75f68",
+      "bytes": 269
+    },
+    {
+      "path": "chat_template.jinja",
+      "url": "https://huggingface.co/CohereLabs/cohere-transcribe-2.0/resolve/48365bd792a8542f8a833ee468c261106a9dc80d/chat_template.jinja",
+      "sha256": "54a355aeca36937a3152140f93316847497717c68bdcbd534ec0db154812746c",
+      "bytes": 1921
+    },
+    {
+      "path": "config.json",
+      "url": "https://huggingface.co/CohereLabs/cohere-transcribe-2.0/resolve/48365bd792a8542f8a833ee468c261106a9dc80d/config.json",
+      "sha256": "ef82fbeab78cb16d616784ca68a0b718c1fefde75bb22de1703fb7a9fa006a68",
+      "bytes": 1938
+    },
+    {
+      "path": "generation_config.json",
+      "url": "https://huggingface.co/CohereLabs/cohere-transcribe-2.0/resolve/48365bd792a8542f8a833ee468c261106a9dc80d/generation_config.json",
+      "sha256": "66f1c7bee7c16a0ec29b660a9c178693aa3aebc527b5b49491eae5485f947bf4",
+      "bytes": 250
+    },
+    {
+      "path": "model.safetensors",
+      "url": "https://huggingface.co/CohereLabs/cohere-transcribe-2.0/resolve/48365bd792a8542f8a833ee468c261106a9dc80d/model.safetensors",
+      "sha256": "fa297096a0ca09110b7d21c89a8987ed5e8bfbd377809221dd45f0da11319e30",
+      "bytes": 4294823566
+    },
+    {
+      "path": "processor_config.json",
+      "url": "https://huggingface.co/CohereLabs/cohere-transcribe-2.0/resolve/48365bd792a8542f8a833ee468c261106a9dc80d/processor_config.json",
+      "sha256": "c6b8badb39b4621af0348edf9c2fca088ff178d8b6e664933c5023ced493b773",
+      "bytes": 1187
+    },
+    {
+      "path": "special_tokens_map.json",
+      "url": "https://huggingface.co/CohereLabs/cohere-transcribe-2.0/resolve/48365bd792a8542f8a833ee468c261106a9dc80d/special_tokens_map.json",
+      "sha256": "d385b32b139031cd70ae6d5010b6ad47803e4e5e672418a8e2a10353eddb09bf",
+      "bytes": 4086
+    },
+    {
+      "path": "tokenizer.json",
+      "url": "https://huggingface.co/CohereLabs/cohere-transcribe-2.0/resolve/48365bd792a8542f8a833ee468c261106a9dc80d/tokenizer.json",
+      "sha256": "e1d0e811976d86979b8d4320d26b52c626b45588b1d9bb39846613bdb054fee5",
+      "bytes": 1816684
+    },
+    {
+      "path": "tokenizer_config.json",
+      "url": "https://huggingface.co/CohereLabs/cohere-transcribe-2.0/resolve/48365bd792a8542f8a833ee468c261106a9dc80d/tokenizer_config.json",
+      "sha256": "9acb489676f6933e83f121cb0974d1f055b283dca5b7bf7c99cc647c7942abc3",
+      "bytes": 4238
+    }
+  ]
+}

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from difflib import SequenceMatcher
+import re
 import unicodedata
 
 from .sentences import completed_sentence_prefix, split_sentences
@@ -60,6 +61,30 @@ def extends_draft(older: str, newer: str) -> bool:
         return True
     return any("\u3040" <= ch <= "\u30ff" or "\u3400" <= ch <= "\u9fff"
                for ch in (preceding, next_char))
+
+
+# Only at the join. A negation later in another clause need not reverse
+# the prefix. Keep lexical ASR agreement and audio overlap purely structural.
+_NEGATIVE_TAIL = re.compile(
+    r"\s*(?:"
+    r"\b(?:not(?!\s+(?:only|just)\b)|never|no\s+longer)\b"
+    r"|不(?:了|行|成|得|[对對]|是|去|能|[会會]|到|起|[来來]|下|[动動]|住|懂|[见見]|完|开|開)"
+    r"|[没沒](?:有|法|能)"
+    r"|(?:では|じゃ|し)?(?:ない|なかった|なくて)|ません"
+    r"|않|없|아니|못(?:\s|하|해|했|$)|안\s"
+    r")", re.IGNORECASE,
+)
+
+
+def negates_draft(older: str, newer: str) -> bool:
+    """Veto a preview on an immediate negative ending, never rewrite ASR text."""
+    return bool(older and len(newer) > len(older) and older[-1].isalnum()
+                and newer.startswith(older) and _NEGATIVE_TAIL.match(newer, len(older)))
+
+
+def extends_translation(older: str, newer: str) -> bool:
+    """Can a late translation of the prefix still be shown as a draft?"""
+    return extends_draft(older, newer) and not negates_draft(older, newer)
 
 
 class StreamingSentences:
@@ -154,7 +179,7 @@ class StreamingSentences:
         if text == previous.latest:
             return ""
         previous.latest = text
-        if not extends_draft(previous.anchor, text) or not any(c.isalnum() for c in previous.anchor):
+        if not extends_translation(previous.anchor, text) or not any(c.isalnum() for c in previous.anchor):
             self._tail = _GrowingTail(text, text, now)
             return ""
         if now - previous.since < self.stability_seconds:

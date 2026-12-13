@@ -15,6 +15,8 @@ Original notices elsewhere in `runtime/` must also be retained.
 | Microsoft.NETCore.App.Runtime.win-x64 10.0.12 | [MIT](DOTNET-NETCore-Runtime-10.0.12-LICENSE.txt), [third-party notices](DOTNET-NETCore-Runtime-10.0.12-THIRD-PARTY-NOTICES.txt) |
 | Microsoft.WindowsDesktop.App.Runtime.win-x64 10.0.12 | [MIT](DOTNET-WindowsDesktop-Runtime-10.0.12-LICENSE.txt) |
 | Tokenizers 0.23.2 | [Apache-2.0](LICENSE-tokenizers-0.23.2.txt) |
+| Tokenizers 0.23.3 | [Apache-2.0](LICENSE-tokenizers-0.23.3.txt) |
+| Kernels 0.19.1 | [Apache-2.0](LICENSE-kernels-0.19.1.txt) |
 | FlatBuffers 25.12.19 | [Apache-2.0](LICENSE-flatbuffers-25.12.19.txt) |
 | Intel OpenMP 2025.3.2.833 / 2025.3.0.640 (NuGet) | [ISSL](IntelOpenMP/LICENSE.txt), [OpenMP third-party notices](IntelOpenMP/third-party-programs.txt), [scope](IntelOpenMP-SCOPE.txt) |
 | Embedded oneTBB allocator (2022.2.0) | [package license](IntelOpenMP/oneTBB/LICENSE.txt), [complete oneTBB third-party notices](IntelOpenMP/oneTBB/third-party-programs.txt) |

@@ -168,6 +168,42 @@ async def test_unknown_source_code_keeps_generic_translation_path(tmp_path,monke
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("language,text,target,instruction", [
+    ("yue", "你食咗飯未？", "ko", "韩语"),
+    ("YUE_HK", "你食咗飯未？", "zh", "中文"),
+    ("cantonese", "早晨", "ko", "韩语"),
+    ("German", "Wie geht es dir?", "ko", "Korean"),
+    ("de-DE", "Guten Tag!", "en", "English"),
+    ("de", "Guten Tag!", "ko", "Korean"),
+    ("fr", "Bonjour !", "ko", "Korean"),
+])
+async def test_hymt2_detected_source_selects_instructions_only(tmp_path, monkeypatch, language, text, target, instruction):
+    runtime, calls = mocked_runtime(tmp_path, monkeypatch, "hy", [TEXT[target]])
+    assert await runtime.translate(text, language, target_language=target) == TEXT[target]
+    assert len(calls) == 1
+    messages = calls[0]["payload"]["messages"]
+    assert messages == build_hymt2_messages(text, language, target_language=target)
+    assert instruction in messages[0]["content"] and messages[0]["content"].endswith(text)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("profile,unknown", [("hy", "unknown"), ("gemma", "yue"), ("mil", "de")])
+async def test_unsupported_detection_is_local_to_one_caption(tmp_path, monkeypatch, profile, unknown):
+    from engine.streaming_sentences import SentenceUpdate
+    from engine.tests.test_shared_caption_policy import make, drain
+
+    session, _, socket = make()
+    session.runtime, calls = mocked_runtime(tmp_path, monkeypatch, profile, [TEXT["ko"]])
+    await session._apply_sentences([SentenceUpdate(1, "Unrecognized speech.", True)], unknown)
+    await session._apply_sentences([SentenceUpdate(2, TEXT["zh"], True)], "zh")
+    await drain(session)
+    assert session.active and len(calls) == 1 and session._context == {2: TEXT["zh"]}
+    assert [(e["segment_id"], e["language"], e["translation_status"]) for e in socket.events
+            if e["type"] == "caption"] == [(1, unknown, "failed"), (2, "zh", "ok")]
+    assert [e["code"] for e in socket.events if e["type"] == "warning"] == ["translation_language"]
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize('source,target',[('EN_us','en'),(' zh-Hant ','zh'),('ja-JP','ja'),('KO_kr','ko')])
 async def test_explicit_regional_code_equality_is_safe(tmp_path,monkeypatch,source,target):
     runtime,calls=mocked_runtime(tmp_path,monkeypatch,'generic',[])

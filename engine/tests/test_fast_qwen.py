@@ -23,6 +23,104 @@ def drain(controller, text='你好。', language='zh'):
     return snapshots, results
 
 
+class QuietDetector:
+    """Expose Silero confidence even when the detector's RMS veto returns False."""
+    def __init__(self, probability=.95):
+        self.probability = probability
+        self.frames = []
+
+    def __call__(self, frame):
+        self.frames.append(frame)
+        return False
+
+
+def test_quiet_speech_preserves_pcm_and_uses_one_detector_call_per_frame():
+    detector = QuietDetector()
+    controller = FastQwenController(voiced_detector=detector)
+    audio = pcm(.08, 30) + pcm(.20, 35) + pcm(.5, 0)
+    feed(controller, audio)
+    snapshots, _ = drain(controller)
+    assert len(snapshots) == 1 and snapshots[0].is_final
+    assert snapshots[0].pcm == audio
+    assert detector.frames == [audio[i:i+640] for i in range(0, len(audio), 640)]
+
+
+@pytest.mark.parametrize("value,confidence", [(0, .99), (3, .99), (32, .89)])
+def test_quiet_rescue_rejects_silence_and_weak_predictions(value, confidence):
+    controller = FastQwenController(voiced_detector=QuietDetector(confidence))
+    feed(controller, pcm(1.6, value))
+    assert controller.next_snapshot(allow_speech_preview=True) is None
+    controller.finish()
+    assert controller.next_snapshot() is None
+
+
+def test_quiet_onset_needs_sustained_confidence_and_releases_below_half():
+    detector = QuietDetector()
+    controller = FastQwenController(voiced_detector=detector)
+    feed(controller, pcm(.08, 32))
+    detector.probability = .65
+    feed(controller, pcm(.3, 32))
+    assert controller._active is None
+    detector.probability = .98
+    feed(controller, pcm(.1, 32))
+    detector.probability = .50
+    feed(controller, pcm(.2, 32))
+    detector.probability = .49
+    feed(controller, pcm(.5, 32))
+    assert controller.next_snapshot().is_final
+
+
+def test_normal_audio_blocks_quiet_background_then_allows_soft_speech():
+    controller = FastQwenController(voiced_detector=QuietDetector())
+    feed(controller, pcm(.4, 1500) + pcm(.5, 32))
+    snapshots, _ = drain(controller)
+    assert len(snapshots) == 1 and snapshots[0].is_final
+    feed(controller, pcm(.46, 32))
+    assert controller._active is None
+    feed(controller, pcm(.4, 32) + pcm(.5, 0))
+    assert controller.next_snapshot().is_final
+
+
+@pytest.mark.parametrize('inflight', [True, False])
+def test_quiet_resumption_invalidates_early_transcript(inflight):
+    controller = FastQwenController(voiced_detector=QuietDetector())
+    audio = pcm(.4, 32) + pcm(.2, 0)
+    feed(controller, audio)
+    early = controller.next_snapshot()
+    assert early.speculative
+    if not inflight:
+        controller.accept(early, 'old', 'en')
+    tail = pcm(.4, 32) + pcm(.5, 0)
+    feed(controller, tail)
+    if inflight:
+        assert not controller.accept(early, 'old', 'en').text
+    final = controller.next_snapshot()
+    assert final.is_final and final.cached_text is None and final.pcm == audio + tail
+
+
+def test_quiet_admission_clears_on_gap_and_cannot_promote_an_isolated_tail():
+    detector = QuietDetector()
+    controller = FastQwenController(voiced_detector=detector)
+    feed(controller, pcm(.4, 32))
+    controller.reset_for_gap(320)
+    detector.probability = .65
+    feed(controller, pcm(.3, 32) + pcm(.01, 32))
+    controller.finish()
+    assert controller.next_snapshot() is None
+
+
+def test_quiet_speech_survives_forced_cut_and_unframed_end():
+    detector = QuietDetector()
+    controller = FastQwenController(voiced_detector=detector)
+    audio = pcm(4.07, 32)
+    feed(controller, audio)
+    controller.finish()
+    snapshots, _ = drain(controller)
+    assert [s.overlaps_previous for s in snapshots] == [False, True]
+    assert snapshots[0].pcm == audio[:128000] and snapshots[1].pcm == audio[121600:]
+    assert b''.join(detector.frames) == audio
+
+
 @pytest.mark.parametrize('detector', [None, lambda frame: False])
 def test_continuous_audio_keeps_exact_legacy_four_seconds_and_overlap(detector):
     current = FastQwenController(voiced_detector=detector)

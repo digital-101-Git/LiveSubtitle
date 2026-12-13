@@ -14,7 +14,7 @@ from .qwen_revisions import reconcile
 from .qwen_streaming import QwenStreaming
 from .sentences import completed_sentence_prefix, split_sentences
 from .settings import EngineError
-from .streaming_sentences import SentenceUpdate
+from .streaming_sentences import SentenceUpdate, negates_draft
 
 
 async def drive(session, controller, next_snapshot, recognize, accept, *, on_audio_gap=None, on_feed=None):
@@ -163,6 +163,8 @@ class QwenWindowCaptions:
                 if session.observe_draft(self.draft[0][0], raw_parts[0] if raw_parts else "", language):
                     self.offered = None
             pending = split_sentences(result.agreed_pending)[:1] if not result.window_closed else []
+            if pending and raw_parts and negates_draft(pending[0], raw_parts[0]):
+                pending = []
             if raw_parts and not pending and not segments and not result.window_closed:
                 # This first/changed observation can update the source preview.
                 # Wait for independent agreement before starting translation.

@@ -13,6 +13,8 @@ QWEN_ASR_FILES = ("config.json", "processor_config.json", "chat_template.jinja",
                   "tokenizer.json", "tokenizer_config.json", "generation_config.json")
 R2T2_ASR_FILES = ("preprocessor_config.json", "chat_template.json", "tokenizer.json",
                   "tokenizer_config.json", "generation_config.json")
+COHERE_ASR_FILES = ("processor_config.json", "chat_template.jinja", "tokenizer.json",
+                    "tokenizer_config.json", "generation_config.json")
 
 
 def _model_file(directory: Path, name: str) -> Path:
@@ -77,7 +79,18 @@ def asr_backend(path: Path) -> str:
         if not path.is_dir():
             raise ValueError("not a model directory")
         config = _read_metadata(path, "config.json")
-        if config.get("model_type") == "qwen3_asr":
+        model_type = config.get("model_type")
+        if model_type == "cohere_asr_v2":
+            if "CohereAsrV2ForConditionalGeneration" not in config.get("architectures", []):
+                raise ValueError("unsupported Cohere ASR architecture")
+            # The processor loads a second vocabulary even for plain transcription.
+            alignment = path / "alignment_tokenizer"
+            if not alignment.resolve().is_relative_to(path.resolve()):
+                raise ValueError("unconfined alignment tokenizer")
+            for name in ("tokenizer.json", "tokenizer_config.json"):
+                _model_file(alignment, name)
+            backend, support_files = model_type, COHERE_ASR_FILES
+        elif model_type == "qwen3_asr":
             if "Qwen3ASRForConditionalGeneration" not in config.get("architectures", []):
                 raise ValueError("unsupported Qwen ASR architecture")
             # R2T2 and Qwen declare the same architecture. The original Youdao
@@ -86,28 +99,29 @@ def asr_backend(path: Path) -> str:
             if isinstance(config.get("thinker_config"), dict) and (path / "UPSTREAM.json").is_file():
                 if _read_metadata(path, "UPSTREAM.json").get("model") == "netease-youdao/Confucius4-R2T2":
                     backend, support_files = "r2t2", R2T2_ASR_FILES
-            for name in support_files:
+        else:
+            if model_type not in (None, "whisper"):
+                raise ValueError("unsupported model type")
+            for name in ASR_FILES:
                 _model_file(path, name)
-            index_path = path / "model.safetensors.index.json"
-            if index_path.exists():
-                index = _read_metadata(path, index_path.name).get("weight_map")
-                if not isinstance(index, dict) or not index or not all(isinstance(k, str) for k in index):
-                    raise ValueError("invalid safetensors index")
-                shards = {}
-                for filename in set(index.values()):
-                    if not isinstance(filename, str) or not filename.endswith(".safetensors"):
-                        raise ValueError("invalid safetensors shard")
-                    shards[filename] = _safetensors_complete(_model_file(path, filename))
-                if any(name not in shards[filename] for name, filename in index.items()):
-                    raise ValueError("indexed tensor missing")
-            else:
-                _safetensors_complete(_model_file(path, "model.safetensors"))
-            return backend
-        if config.get("model_type") not in (None, "whisper"):
-            raise ValueError("unsupported model type")
-        for name in ASR_FILES:
+            return "whisper"
+        for name in support_files:
             _model_file(path, name)
-        return "whisper"
+        index_path = path / "model.safetensors.index.json"
+        if index_path.exists():
+            index = _read_metadata(path, index_path.name).get("weight_map")
+            if not isinstance(index, dict) or not index or not all(isinstance(k, str) for k in index):
+                raise ValueError("invalid safetensors index")
+            shards = {}
+            for filename in set(index.values()):
+                if not isinstance(filename, str) or not filename.endswith(".safetensors"):
+                    raise ValueError("invalid safetensors shard")
+                shards[filename] = _safetensors_complete(_model_file(path, filename))
+            if any(name not in shards[filename] for name, filename in index.items()):
+                raise ValueError("indexed tensor missing")
+        else:
+            _safetensors_complete(_model_file(path, "model.safetensors"))
+        return backend
     except (OSError, ValueError, TypeError, KeyError) as exc:
         raise EngineError("asr_incomplete", "음성 인식 모델 파일이 불완전하거나 지원하지 않는 형식입니다. 모델 설치를 확인해 주세요.", 409) from exc
 
@@ -135,6 +149,8 @@ def inventory(root: Path) -> dict:
                 name = path.name
                 if backend == "r2t2" and name.casefold() == "confucius4-r2t2":
                     name = "NetEase Confucius4-R2T2"
+                elif backend == "cohere_asr_v2" and name.casefold() == "cohere-transcribe-2.0":
+                    name = "Cohere Transcribe 2 (2B)"
                 result[kind].append({"name": name, "path": path.relative_to(root).as_posix(),
                                      "backend": backend})
     return result

@@ -26,6 +26,21 @@ from .settings import normalize_target_language
 
 _LANGUAGE_NAMES = {"en": "English", "zh": "Chinese", "ja": "Japanese", "ko": "Korean"}
 _CHINESE_LANGUAGE_NAMES = {"en": "英语", "zh": "中文", "ja": "日语", "ko": "韩语"}
+# Qwen may return a language name while Whisper returns a code. HY uses
+# unlabelled source text, so these detections need no new UI or target options.
+# https://huggingface.co/tencent/Hy-MT2-7B#supported-languages
+_HYMT2_SOURCES = {
+    "chinese": "zh", "mandarin": "zh", "cmn": "zh", "cantonese": "yue",
+    "english": "en", "japanese": "ja", "korean": "ko", "german": "de",
+    "french": "fr", "portuguese": "pt", "spanish": "es", "turkish": "tr",
+    "russian": "ru", "arabic": "ar", "thai": "th", "italian": "it",
+    "vietnamese": "vi", "malay": "ms", "indonesian": "id", "filipino": "tl",
+    "fil": "tl", "tagalog": "tl", "hindi": "hi", "polish": "pl", "czech": "cs",
+    "dutch": "nl", "khmer": "km", "burmese": "my", "persian": "fa", "gujarati": "gu",
+    "urdu": "ur", "telugu": "te", "marathi": "mr", "hebrew": "he", "bengali": "bn",
+    "tamil": "ta", "ukrainian": "uk", "tibetan": "bo", "kazakh": "kk",
+    "mongolian": "mn", "uyghur": "ug",
+}
 _MODEL_NAME = re.compile(r"(?:^|[^a-z0-9])translate[-_]?gemma(?:$|[^a-z])", re.IGNORECASE)
 _HYMT2_MODEL_NAME = re.compile(r"(?:^|[^a-z0-9])hy[-_]?mt2(?:$|[^a-z0-9])", re.IGNORECASE)
 _MILMMT_MODEL_NAME = re.compile(r"(?:^|[^a-z0-9])milmmt[-_]46(?:$|[^a-z0-9])", re.IGNORECASE)
@@ -126,8 +141,12 @@ def is_translategemma_model(path: str | Path | None) -> bool:
     return _MODEL_NAME.search(name) is not None
 
 
-def resolve_source_language(text: str, language: str | None = "auto") -> str:
-    """Resolve the app's EN/ZH/JA/KO sources into official base language codes.
+class UnsupportedSourceLanguage(ValueError):
+    """The active prompt profile cannot represent this ASR detection."""
+
+
+def resolve_source_language(text: str, language: str | None = "auto", *, hymt2: bool = False) -> str:
+    """Resolve a source code, accepting HY's additional detections only for HY.
 
     Explicit ASR/user language wins, including ``zh-Hant`` / ``en_US`` forms.
     Auto detection is deliberately limited to the app's four source languages:
@@ -144,9 +163,13 @@ def resolve_source_language(text: str, language: str | None = "auto") -> str:
     code = (language or "auto").strip().lower().replace("_", "-") or "auto"
     if code != "auto":
         base = code.split("-", 1)[0]
-        if base not in _LANGUAGE_NAMES:
-            raise ValueError(f"Unsupported translation source language: {language!r}")
-        return base
+        if base in _LANGUAGE_NAMES:
+            return base
+        if hymt2:
+            detected = _HYMT2_SOURCES.get(base, base)
+            if detected in _HYMT2_SOURCES.values():
+                return detected
+        raise UnsupportedSourceLanguage(f"Unsupported translation source language: {language!r}")
     if _KANA.search(text):
         return "ja"
     if _HAN.search(text):
@@ -236,8 +259,8 @@ def build_hymt2_messages(
     template; do not add BOS, assistant prefixes, or Qwen thinking switches here.
     The model has no default system prompt. Source language only selects the
     instruction's language, not an asserted source-language label: its default
-    prompt accepts source text directly. English/Japanese use the English
-    instruction; Chinese uses the corresponding official Chinese instruction.
+    prompt accepts source text directly. Chinese and Cantonese use Chinese
+    instructions. Other supported languages use English instructions.
 
     Context uses the official background-information format; callers supply
     only finalized previous source sentences. We keep at most the latest three
@@ -254,7 +277,7 @@ def build_hymt2_messages(
     source = text.strip()
     if not source:
         raise ValueError("Source text must not be empty.")
-    language = resolve_source_language(source, source_language)
+    chinese = resolve_source_language(source, source_language, hymt2=True) in {"zh", "yue"}
     # The installed glossary contains Korean translations, not multilingual
     # terminology. Never inject its Korean targets into another output language.
     terms = matching_glossary(source, glossary) if target_code == "ko" else []
@@ -263,18 +286,18 @@ def build_hymt2_messages(
     sections = []
     if previous:
         background = "\n".join(previous)
-        heading = "〖背景信息〗" if language == "zh" else "[Background Information]"
+        heading = "〖背景信息〗" if chinese else "[Background Information]"
         sections.append(f"{heading}\n{background}")
     if terms:
         lines = []
         for term in terms:
             original = _TOKEN_LITERAL.sub(lambda match: "＜" + match[0][1:-1] + "＞", term["source"])
             target = _TOKEN_LITERAL.sub(lambda match: "＜" + match[0][1:-1] + "＞", term["target"])
-            lines.append(f"{original} 翻译成 {target}" if language == "zh"
+            lines.append(f"{original} 翻译成 {target}" if chinese
                          else f"{original} translates to {target}")
-        heading = "参考下面的翻译：" if language == "zh" else "Reference the following translations:"
+        heading = "参考下面的翻译：" if chinese else "Reference the following translations:"
         sections.append(heading + "\n" + "\n".join(lines))
-    if language == "zh":
+    if chinese:
         target_name = _CHINESE_LANGUAGE_NAMES[target_code]
         sections.append(
             f"使用自然、简洁的{target_name}字幕，保留原文的敬语、非敬语和语气。"

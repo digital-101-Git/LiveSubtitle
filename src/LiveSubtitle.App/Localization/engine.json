@@ -252,6 +252,36 @@
     "ja": "JA-KO-VN は日本語→韓国語専用です。入力言語を日本語または自動、翻訳言語を韓国語に設定してください。"
   },
   {
+    "source": "Cohere Transcribe 2는 기본 음성 확정 방식에서 사용할 수 있습니다.",
+    "en": "Select the default speech confirmation mode to use Cohere Transcribe 2.",
+    "zh": "请选择默认语音确认模式以使用 Cohere Transcribe 2。",
+    "ja": "Cohere Transcribe 2 を使用するには、発話の確定方式で「標準」を選んでください。"
+  },
+  {
+    "source": "Cohere Transcribe 2용 PyTorch CUDA와 Transformers 5.27 이상을 설치해 주세요.",
+    "en": "Install PyTorch with CUDA and Transformers 5.27 or later to use Cohere Transcribe 2.",
+    "zh": "请安装支持 CUDA 的 PyTorch 和 Transformers 5.27 或更高版本以使用 Cohere Transcribe 2。",
+    "ja": "Cohere Transcribe 2 を使用するには、CUDA 対応の PyTorch と Transformers 5.27 以降をインストールしてください。"
+  },
+  {
+    "source": "Cohere Transcribe 2에 사용할 CUDA GPU를 찾지 못했습니다.",
+    "en": "No CUDA GPU was found for Cohere Transcribe 2.",
+    "zh": "未找到可供 Cohere Transcribe 2 使用的 CUDA GPU。",
+    "ja": "Cohere Transcribe 2 で使用できる CUDA GPU が見つかりません。"
+  },
+  {
+    "source": "Cohere Transcribe 2 GPU 로딩에 실패했습니다. 모델 파일과 GPU 여유 메모리를 확인해 주세요.",
+    "en": "Could not load Cohere Transcribe 2 on the GPU. Check the model files and available GPU memory.",
+    "zh": "无法在 GPU 上加载 Cohere Transcribe 2。请检查模型文件和可用显存。",
+    "ja": "Cohere Transcribe 2 を GPU に読み込めませんでした。モデルファイルと GPU メモリの空き容量を確認してください。"
+  },
+  {
+    "source": "Cohere Transcribe 2에서 원문 텍스트를 받지 못했습니다.",
+    "en": "Cohere Transcribe 2 did not return a transcript.",
+    "zh": "Cohere Transcribe 2 未返回转写文本。",
+    "ja": "Cohere Transcribe 2 から文字起こし結果を取得できませんでした。"
+  },
+  {
     "source": "AlignAtt 방식은 Whisper 모델에서만 사용할 수 있습니다.",
     "en": "AlignAtt is only available with Whisper models.",
     "zh": "AlignAtt 仅适用于 Whisper 模型。",

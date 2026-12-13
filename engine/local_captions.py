@@ -10,7 +10,7 @@ import re
 
 from .local_streaming import ASRSnapshot, StreamingResult
 from .sentences import completed_sentence_prefix
-from .streaming_sentences import SentenceUpdate
+from .streaming_sentences import SentenceUpdate, negates_draft
 
 
 _CJK = re.compile(r"[\u3400-\u9fff\u3040-\u30ff\uac00-\ud7af]")
@@ -182,6 +182,9 @@ class LocalCaptions:
             return updates
 
         text = self._preview_text(result.pending_text if agreed_pending is None else agreed_pending)
+        if negates_draft(text, result.pending_text.strip()):
+            self._clear_candidate()
+            return updates
         if not text:
             # The repeated-confirmation decoder can see a changed raw tail
             # before any part of it agrees. Keep the row for its next revision.

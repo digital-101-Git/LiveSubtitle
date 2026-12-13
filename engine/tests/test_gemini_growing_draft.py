@@ -15,6 +15,19 @@ def test_only_real_growth_can_release_a_whole_prefix_before_punctuation():
     assert ledger.finalize("We are still here tonight.") == [SentenceUpdate(1, "We are still here tonight.", True)]
 
 
+@pytest.mark.parametrize("old,negative,more", [
+    ("我去", "我去不了", "我去不了北京"),
+    ("I can", "I can not", "I can not leave"),
+])
+def test_negative_growth_skips_positive_anchor_and_keeps_later_draft(old, negative, more):
+    assert extends_draft(old, negative)  # ASR agreement still uses the literal boundary.
+    ledger = StreamingSentences()
+    assert ledger.observe(old, 0) == []
+    assert ledger.observe(negative, 1) == []
+    assert ledger.observe(more, 2) == [SentenceUpdate(1, negative, False)]
+    assert ledger.finalize(more) == [SentenceUpdate(1, more, True)]
+
+
 def test_corrected_tail_context_and_new_turn_restart_the_clock():
     ledger = StreamingSentences()
     assert ledger.observe("Wrong. 我们", 0) == []

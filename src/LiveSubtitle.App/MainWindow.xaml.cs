@@ -293,13 +293,16 @@ public partial class MainWindow : Window
     private void UpdateQwenControls()
     {
         bool configurable = !_busy && !_running && !_exiting && LocalMode.IsChecked == true;
-        bool qwen = (AsrModels.SelectedItem as ModelChoice)?.Backend == "qwen3_asr";
-        bool whisper = (AsrModels.SelectedItem as ModelChoice)?.Backend == "whisper";
-        bool r2t2 = (AsrModels.SelectedItem as ModelChoice)?.Backend == "r2t2";
-        if (r2t2 && AsrProfileBox.SelectedIndex != 0) AsrProfileBox.SelectedIndex = 0;
-        AsrProfileBox.IsEnabled = configurable && !r2t2;
+        string? backend = (AsrModels.SelectedItem as ModelChoice)?.Backend;
+        bool qwen = backend == "qwen3_asr";
+        bool whisper = backend == "whisper";
+        bool defaultProfileOnly = backend is "r2t2" or "cohere_asr_v2";
+        if (defaultProfileOnly && AsrProfileBox.SelectedIndex != 0) AsrProfileBox.SelectedIndex = 0;
+        AsrProfileBox.IsEnabled = configurable && !defaultProfileOnly;
         AlignAttProfileItem.IsEnabled = whisper;
-        LocalizeText(AsrProfileHint, r2t2
+        LocalizeText(AsrProfileHint, backend == "cohere_asr_v2"
+            ? "발화 도중 임시 자막을 표시하고, 구절이 끝나면 다시 전사해 확정합니다."
+            : backend == "r2t2"
             ? "Confucius4-R2T2는 발화 중에 안정된 원문을 순서대로 전사합니다."
             : !AsrProfileCompatible
             ? "Whisper AlignAtt는 Whisper 전용입니다. 시작 전에 ‘기본’ 또는 ‘반복확인(느림)’을 선택하세요."
@@ -938,11 +941,20 @@ public partial class MainWindow : Window
             Directory.CreateDirectory(output);
             AudioSources.ItemsSource = new[] { new AudioTarget("Edge · Live music / 라이브 방송", 1234, IntPtr.Zero) }; AudioSources.SelectedIndex = 0;
             TranslationModels.ItemsSource = new[] { new ModelChoice("HY-MT2-7B-Q6_K.gguf", "models/translation/HY-MT2-7B-Q6_K.gguf") }; TranslationModels.SelectedIndex = 0;
-            AsrModels.ItemsSource = new[] { new ModelChoice("Qwen3-ASR-1.7B", "models/asr/qwen3-asr-1.7b", "qwen3_asr"), new ModelChoice("Whisper large-v3-turbo", "models/asr/whisper-large-v3-turbo", "whisper") }; AsrModels.SelectedIndex = 0;
+            var cohere = new ModelChoice("Cohere Transcribe 2 (2B)", "models/asr/cohere-transcribe-2.0", "cohere_asr_v2");
+            AsrModels.ItemsSource = new[] { new ModelChoice("Qwen3-ASR-1.7B", "models/asr/qwen3-asr-1.7b", "qwen3_asr"), new ModelChoice("Whisper large-v3-turbo", "models/asr/whisper-large-v3-turbo", "whisper"), cohere }; AsrModels.SelectedIndex = 0;
             _connected = true;
             VerifyLanguageSelections();
             VerifyClearLogsControls();
             VerifyTranslationTestDefaults();
+            AsrProfileBox.SelectedIndex = 1;
+            SelectModel(AsrModels, cohere.Path);
+            if (!Equals(AsrModels.SelectedItem, cohere) || AsrProfile != "legacy" || AsrProfileBox.IsEnabled ||
+                AsrHintsBox.IsEnabled || BoundaryRecheckBox.IsEnabled || !AsrProfileCompatible)
+                throw new InvalidOperationException("Cohere ASR selection or available options are incorrect.");
+            AsrModels.SelectedIndex = 0;
+            if (!AsrProfileBox.IsEnabled || !AsrHintsBox.IsEnabled || !BoundaryRecheckBox.IsEnabled)
+                throw new InvalidOperationException("Qwen ASR options were not restored after switching models.");
             File.WriteAllText(Path.Combine(output, "translation-test-defaults-check.json"), JsonSerializer.Serialize(new
             {
                 success = true,

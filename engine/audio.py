@@ -8,6 +8,8 @@ import unicodedata
 from collections import deque
 from dataclasses import dataclass
 
+from .streaming_sentences import extends_draft
+
 
 class AudioQueue:
     """Bounded by both bytes (six seconds) and item count, regardless of frame size."""
@@ -119,6 +121,32 @@ class PCMChunker:
         return emitted
 
 
+def _literal_overlap_boundary(text: str, offset: int) -> bool:
+    """Reject cuts inside a word or number at either end of a matched span."""
+    if offset == 0 or offset == len(text):
+        return True
+    # Match the draft policy for decimal/grouping marks, contractions, word
+    # continuations and combining characters. Check the original spelling.
+    if not extends_draft(text[:offset], text):
+        return False
+    # A date, time or range can straddle either side of the cut, as in
+    # '2026' / '2026/12/08' or '12/2026' / '2026 more'.
+    for i in (offset - 1, offset):
+        if (0 < i < len(text) - 1 and text[i] in "/:~–—／：～－−\u2009\u202f\u00a0"
+                and text[i - 1].isdigit() and text[i + 1].isdigit()):
+            return False
+    return True
+
+
+def _complete_literal_overlap(previous: str, current: str, size: int) -> bool:
+    # Keep ASCII matches separate from adjacent alphanumerics in any script.
+    start = len(previous) - size
+    if current[:size].isascii() and ((start and previous[start - 1].isalnum())
+                                    or (size < len(current) and current[size].isalnum())):
+        return False
+    return _literal_overlap_boundary(previous, start) and _literal_overlap_boundary(current, size)
+
+
 def remove_overlap(previous: str, current: str) -> str:
     """Remove only substantial exact overlap after an audio cut, not repetitions
     across independent utterances. Match at word boundary for space languages.
@@ -127,9 +155,8 @@ def remove_overlap(previous: str, current: str) -> str:
     for size in range(min(len(previous), len(current), 100), 3, -1):
         if previous[-size:].casefold() != current[:size].casefold():
             continue
-        overlap = current[:size]
-        if overlap.isascii() and size < len(current) and current[size].isalnum():
-            continue
+        if not _complete_literal_overlap(previous, current, size):
+            return current
         return current[size:].lstrip(" ,，.。!！?？")
     return current
 
@@ -224,17 +251,16 @@ def remove_forced_overlap(previous: str, current: str, language: str = "auto") -
         if sentence_key == match.key or repeated_pattern:
             return current
         return current[match.current_end:].lstrip(" \t\r\n,，、.。!！?？:：;；")
-    # Keep legacy literal matching for spaced languages, while requiring both
-    # sides of a Latin overlap to be word boundaries (not 'contest'/'test').
+    # If the longest literal match splits a token, a shorter match inside it
+    # is not evidence of a separate repetition.
     for size in range(min(len(previous), len(current), 100), 3, -1):
         if previous[-size:].casefold() != current[:size].casefold():
             continue
         if size == len(current) or size == len(previous):
             return current
-        overlap = current[:size]
-        if any(_cjk(char) for char in overlap):
+        if any(_cjk(char) for char in current[:size]):
             continue  # Punctuation cannot turn 2-3 CJK units into a 4-unit match.
-        if overlap.isascii() and (previous[-size-1].isalnum() or current[size].isalnum()):
-            continue
+        if not _complete_literal_overlap(previous, current, size):
+            return current
         return current[size:].lstrip(" ,，.。!！?？")
     return current

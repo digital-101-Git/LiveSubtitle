@@ -103,6 +103,21 @@ async def test_spoken_partial_and_endpoint_share_caption_id(profile, backend):
 
 
 @pytest.mark.asyncio
+async def test_qwen_does_not_reoffer_agreed_affirmative_against_negative_raw_tail():
+    socket = Socket()
+    session = StreamSession(socket, Recognizer("qwen3_asr"), SessionManager(),
+                            SimpleNamespace(data={}), "local", "zh")
+    session.active = True
+    captions = QwenWindowCaptions()
+    await captions.publish(session, 1, QwenResult(pending_text="我去不了", agreed_pending="我去"), "zh", 0)
+    assert session.texts.empty()
+    await captions.publish(session, 1, QwenResult(pending_text="我去不了北京", agreed_pending="我去不了"), "zh", .1)
+    assert session._translations[1].source == "我去不了"
+    await captions.publish(session, 1, QwenResult(pending_text="我去不了北京", agreed_pending="我去不了"), "zh", 1)
+    assert session.texts.qsize() == 1
+
+
+@pytest.mark.asyncio
 async def test_qwen_rewrite_retains_confirmed_ids_and_retracts_the_unsupported_tail():
     socket = Socket()
     session = StreamSession(socket, Recognizer("qwen3_asr"), SessionManager(),

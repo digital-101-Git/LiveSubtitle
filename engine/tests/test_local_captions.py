@@ -14,6 +14,13 @@ def result(pending="", *segments):
     return StreamingResult(segments, " ".join(segments), pending)
 
 
+def test_agreed_prefix_is_held_until_negation_is_included():
+    captions = LocalCaptions()
+    assert captions.accept(snapshot(1.5), result("我去不了"), agreed_pending="我去") == []
+    assert captions.accept(snapshot(1.8, sequence=2), result("我去不了北京"), agreed_pending="我去不了") == [
+        SentenceUpdate(1, "我去不了", False)]
+
+
 def test_first_preview_waits_for_new_audio_then_allows_short_meaningful_speech():
     captions = LocalCaptions()
     assert captions.accept(snapshot(1), result("はい")) == []

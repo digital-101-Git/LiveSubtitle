@@ -179,6 +179,22 @@
       "bytes": 44129,
       "sha256": "fa88698d23e060e82b95c01cf47f08f9f3f6a371ded3aa1abe405b264153814e",
       "upstream_text_unchanged": true
+    },
+    {
+      "file": "LICENSE-tokenizers-0.23.3.txt",
+      "source": "https://raw.githubusercontent.com/huggingface/tokenizers/v0.23.3/LICENSE",
+      "component": "tokenizers-0.23.3",
+      "bytes": 11357,
+      "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+      "upstream_text_unchanged": true
+    },
+    {
+      "file": "LICENSE-kernels-0.19.1.txt",
+      "source": "https://raw.githubusercontent.com/huggingface/kernels/v0.19.1/LICENSE",
+      "component": "kernels-0.19.1",
+      "bytes": 11357,
+      "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+      "upstream_text_unchanged": true
     }
   ],
   "intel_binary_provenance": {

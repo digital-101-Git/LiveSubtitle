@@ -10,6 +10,13 @@
 
 LiveSubtitle은 Chrome·Edge에서 재생하는 방송, PC의 시스템 소리 또는 마이크 음성을 인식하고 번역한 뒤, 화면 위에 자막으로 표시하는 Windows 앱입니다. 브라우저 확장 프로그램 없이 사용할 수 있습니다.
 
+### v1.0.4 주요 변경 사항
+
+- 로컬 음성 인식 모델로 **Cohere Transcribe 2 (2B)**를 선택할 수 있습니다. Qwen과 Cohere에서 작은 목소리를 감지하는 방식을 개선했습니다.
+- 기본 Qwen은 4초 경계 직후 1.5초 이하로 남은 구간을 선택적으로 다시 듣습니다. 앞 자막을 먼저 표시하고, 중복되거나 잘린 문장은 같은 자막에서 고칩니다. 재확인한 구간은 최종 번역이 늦어질 수 있습니다.
+- 겹친 원문을 정리할 때 단어와 숫자가 잘리는 문제를 줄이고, 부정 표현이 뒤늦게 인식되면 의미가 달라진 이전 번역 초안을 숨깁니다.
+- HY-MT2에서 처리할 수 있는 감지 언어 코드가 늘었습니다. 번역 모델이 지원하지 않는 언어가 한 문장에 감지돼도 다음 자막을 계속 처리합니다.
+
 ### 사용 조건
 
 - 사용 전 **시스템 메모리(RAM)를 10GB 이상 여유로 확보**하세요. 설치된 총용량이 아니라, 다른 프로그램이 사용 중인 메모리를 제외한 여유 공간 기준입니다.
@@ -33,7 +40,7 @@ LiveSubtitle은 Chrome·Edge에서 재생하는 방송, PC의 시스템 소리 �
 
 ### 동작 방식과 주요 기능
 
-기본 로컬 모드에서는 음성 인식과 번역을 모두 PC에서 처리합니다. 음성 인식은 Qwen3-ASR 또는 Whisper, 번역은 GGUF 모델을 사용하는 llama.cpp가 담당합니다. 선택 기능인 Gemini Live를 사용하면 음성 인식용 오디오가 Google로 전송되며 API 키가 필요합니다. 이 경우에도 번역은 로컬 모델에서 처리합니다.
+기본 로컬 모드에서는 음성 인식과 번역을 모두 PC에서 처리합니다. 음성 인식은 Qwen3-ASR, Whisper, NetEase R2T2 또는 Cohere Transcribe 2 (2B), 번역은 GGUF 모델을 사용하는 llama.cpp가 담당합니다. 선택 기능인 Gemini Live를 사용하면 음성 인식용 오디오가 Google로 전송되며 API 키가 필요합니다. 이 경우에도 번역은 로컬 모델에서 처리합니다.
 
 - **입력·번역 언어:** 한국어, 영어, 중국어, 일본어. 입력은 자동 감지도 지원하며 번역 언어의 기본값은 한국어입니다. 실제 번역 가능 언어는 선택한 모델에 따라 다릅니다.
 - **화면 언어:** 상단 `Language`에서 한국어·English·中文·日本語를 선택합니다. 메뉴와 입력·번역 언어 목록의 표시 이름이 바뀌며, 선택한 음성 인식·번역 언어는 유지됩니다.
@@ -73,7 +80,7 @@ LiveSubtitle is a Windows application that transcribes and translates audio from
 
 ### How it works and key features
 
-In local mode, both speech recognition and translation run on your PC. The app uses Qwen3-ASR or Whisper for recognition and llama.cpp with GGUF models for translation. Optional Gemini Live recognition sends audio to Google and requires an API key; translation still runs locally.
+In local mode, both speech recognition and translation run on your PC. The app uses Qwen3-ASR, Whisper, NetEase R2T2 or Cohere Transcribe 2 (2B) for recognition and llama.cpp with GGUF models for translation. Optional Gemini Live recognition sends audio to Google and requires an API key; translation still runs locally.
 
 The interface supports Korean, English, Chinese, and Japanese as input and output choices, with automatic input-language detection and Korean as the default translation language. Supported translation directions depend on the selected model. The overlay keeps the latest two caption segments, supports position and size editing, and provides a local history of up to 100 translations.
 
@@ -106,9 +113,11 @@ This application was developed using ChatGPT 6 Astra Ultra.
 | --- | --- | --- | --- |
 | 음성 인식 · 선택 1 | Qwen3-ASR-1.7B | [Transformers 형식 모델 폴더](https://huggingface.co/Qwen/Qwen3-ASR-1.7B-hf/tree/bcd2b5b7f32b480ab5790554cfa8347f246a14f3) | `models/asr/qwen3-asr-1.7b/` — `model.safetensors` |
 | 음성 인식 · 선택 2 | Whisper large-v3-turbo | [faster-whisper / CTranslate2 모델 폴더](https://huggingface.co/dropbox-dash/faster-whisper-large-v3-turbo/tree/0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf) | `models/asr/whisper-large-v3-turbo/` — `model.bin` |
+| 음성 인식 · 선택 3 | NetEase Confucius4-R2T2 | [공식 모델 폴더](https://huggingface.co/netease-youdao/Confucius4-R2T2/tree/d07b4a593610c16074cfc941fba052a7a12eeda3) | `models/asr/confucius4-r2t2/` — `UPSTREAM.json`을 포함한 모델 폴더 |
+| 음성 인식 · 선택 4 | Cohere Transcribe 2 (2B) | [공식 모델 폴더](https://huggingface.co/CohereLabs/cohere-transcribe-2.0/tree/48365bd792a8542f8a833ee468c261106a9dc80d) | `models/asr/cohere-transcribe-2.0/` — 설정·토크나이저 및 가중치 |
 | 번역 | HY-MT2-7B · Q6_K | [GGUF 다운로드](https://huggingface.co/tencent/Hy-MT2-7B-GGUF/resolve/ab8472660ac61fac25f1af43fac2599d52a8a775/HY-MT2-7B-Q6_K.gguf?download=true) | `models/translation/HY-MT2-7B-Q6_K.gguf` |
 
-이 저장소에는 위 두 ASR 모델의 설정·토크나이저와 원문 고지가 포함되어 있습니다. 해당 버전에 맞는 위 가중치를 추가하세요. 다른 버전이나 모델을 사용한다면 필요한 부속 파일도 함께 준비합니다. Whisper의 `model.bin`은 기본 인식용이고, `.pt` 파일은 AlignAtt 실험 기능용으로 구분합니다.
+이 저장소에는 Qwen3-ASR과 Whisper의 설정·토크나이저와 원문 고지가 포함되어 있습니다. 두 모델은 해당 버전에 맞는 가중치를 추가하세요. NetEase와 Cohere는 저장소에 포함된 출처 및 라이선스 파일을 유지하고 해당 버전의 모델과 부속 파일을 내려받으세요. 다른 버전이나 모델을 사용한다면 필요한 부속 파일도 함께 준비합니다. Whisper의 `model.bin`은 기본 인식용이고, `.pt` 파일은 AlignAtt 실험 기능용으로 구분합니다.
 
 번역 GGUF는 **원래 파일명을 유지**하세요. 현재 앱은 알려진 모델의 파일명으로 전용 번역 방식을 선택합니다. 검증된 추가 모델과 저장 방법은 [매뉴얼의 모델 목록](<0_UserManual(사용자매뉴얼)/사용자매뉴얼.md#검증된-모델-다운로드>)에 있습니다. 임의의 GGUF를 추가하면 모두 정상 번역되는 구조는 아닙니다. `ja-ko-vn-12b-v2`는 일본어→한국어 전용입니다.
 
@@ -121,7 +130,7 @@ This application was developed using ChatGPT 6 Astra Ultra.
                 ↓
 WASAPI 캡처 → 16 kHz mono PCM 변환
                 ↓
-음성 구간 판단 → Qwen3-ASR / Whisper / 선택적 Gemini Live
+음성 구간 판단 → Qwen3-ASR / Whisper / NetEase R2T2 / Cohere Transcribe 2 (2B) / 선택적 Gemini Live
                 ↓
 문장 확정·경계 처리 → 모델별 번역 입력 구성
                 ↓

@@ -132,6 +132,12 @@
     "ja": "Whisper AlignAttはWhisper専用です。開始前に「標準」または「繰り返し確認（低速）」を選んでください。"
   },
   {
+    "source": "발화 도중 임시 자막을 표시하고, 구절이 끝나면 다시 전사해 확정합니다.",
+    "en": "Shows draft captions during speech and transcribes the full phrase to finalize them.",
+    "zh": "说话时显示临时字幕，短句结束后重新转写并确定字幕。",
+    "ja": "発話中に仮の字幕を表示し、フレーズが終わると再度文字起こしして確定します。"
+  },
+  {
     "source": "Confucius4-R2T2는 발화 중에 안정된 원문을 순서대로 전사합니다.",
     "en": "Confucius4-R2T2 transcribes stable text as the speaker talks.",
     "zh": "Confucius4-R2T2 会在说话过程中逐步输出稳定的转写文本。",

@@ -15,7 +15,7 @@ from .history import CaptionHistory
 from .local_captions import LocalCaptions
 from .local_streaming import LocalWhisperStreaming
 from .sentences import split_sentences
-from .streaming_sentences import StreamingSentences, SentenceUpdate, extends_draft
+from .streaming_sentences import StreamingSentences, SentenceUpdate, extends_translation
 from .settings import EngineError, normalize_language, normalize_target_language
 from .recovery_log import RecoveryLog
 from .translation_profiles import (hymt2_context, is_hymt2_model, is_jakovn_model,
@@ -345,7 +345,7 @@ class StreamSession:
         for work in (current, running):
             if work is None or work.is_final or not work.allow_lagging:
                 continue
-            if work.language != language or (work.source != source and not extends_draft(work.source, source)):
+            if work.language != language or (work.source != source and not extends_translation(work.source, source)):
                 work.allow_lagging = False
         return current is not None and not current.is_final and not current.allow_lagging
 
@@ -482,7 +482,7 @@ class StreamSession:
                         or current.language != work.language
                         or work.context_epoch != self._context_epoch or current.context_epoch != work.context_epoch
                         or work.context_used != self._translation_context(segment, current)
-                        or work.revision <= current.visible_revision or not extends_draft(work.source, current.source)):
+                        or work.revision <= current.visible_revision or not extends_translation(work.source, current.source)):
                     return
             elif not work.is_final and (not work.allow_lagging or work.context_epoch != self._context_epoch):
                 return
@@ -525,7 +525,8 @@ class StreamSession:
                 await asyncio.sleep(0)
 
     async def _local_once(self) -> None:
-        if getattr(self.runtime, "asr_backend", None) == "r2t2":
+        backend = getattr(self.runtime, "asr_backend", None)
+        if backend == "r2t2":
             from .r2t2_session import run
             await run(self)
             return
@@ -536,21 +537,20 @@ class StreamSession:
             return
         if profile == "stable":
             from .stable_sessions import qwen, whisper
-            backend = getattr(self.runtime, "asr_backend", None)
             if backend == "whisper":
                 await whisper(self)
                 return
             if backend == "qwen3_asr":
                 await qwen(self)
                 return
-        if getattr(self.runtime, "asr_backend", None) == "whisper":
+        if backend == "whisper":
             await self._local_whisper()
             return
-        if (getattr(self.runtime, "asr_backend", None) == "qwen3_asr"
+        if (backend == "qwen3_asr"
                 and self.settings.data.get("qwen_boundary_recheck", False)):
             await self._local_qwen_recheck()
             return
-        if getattr(self.runtime, "asr_backend", None) == "qwen3_asr":
+        if backend in {"qwen3_asr", "cohere_asr_v2"}:
             from .fast_qwen_session import run
             await run(self)
             return

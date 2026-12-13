@@ -34,6 +34,7 @@ WhisperLiveKit 계열의 Apache-2.0, OpenAI Whisper 및 관련 MIT 고지 등을
   engine/_vendor/                외부 코드·필수 자산·라이선스·출처 기록
   0_UserManual(사용자매뉴얼)/    한국어·영어·중국어·일본어 사용자 매뉴얼
   models/asr/qwen3-asr-1.7b/     검증 버전의 설정·토크나이저·원문 고지
+  models/asr/cohere-transcribe-2.0/ Cohere 2B 모델의 UPSTREAM.json 및 MODEL_LICENSE
   models/asr/whisper-large-v3-turbo/ 검증 버전의 설정·토크나이저·원문 고지
   models/translation/모델다운로드.md 번역 모델 다운로드 안내
 
